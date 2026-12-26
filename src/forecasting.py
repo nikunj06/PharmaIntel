@@ -34,7 +34,7 @@ def features(x):
     frames["std7"] = x.rolling(7, min_periods=2).std()
     table = pd.DataFrame({name: f.stack(future_stack=True) for name, f in frames.items()})
     days = table.index.get_level_values(0)
-    table["weekday"], table["month"] = days.dayofweek, days.month
+    table["weekday"], table["month"] = days.day_of_week, days.month
     return table
 
 

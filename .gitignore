@@ -1,34 +1,9 @@
-# Virtual environments
 .venv/
-venv/
-env/
-
-# Python cache
 __pycache__/
-*.pyc
 .pytest_cache/
-
-# SQLite databases
-*.db
-*.db-wal
-*.db-shm
-*.db-journal
-*.sqlite
-*.sqlite3
-
-# Private and generated data
+data/*.db
 data/raw/
 data/processed/
-data/uploads/
-
-# Secrets and credentials
-.env
-.env.*
 .streamlit/secrets.toml
-
-# IDE settings
-.vscode/
-
-# Operating system files
-.DS_Store
-Thumbs.db
+data/scenario.json
+results/recommendations.csv
