@@ -19,7 +19,7 @@ from src.utils import rupees
 
 
 def ensure_data():
-    if not (config.DATA_DIR / "scenario.json").exists():
+        if not (config.DB_PATH.exists() and (config.DATA_DIR / "scenario.json").exists()):
         subprocess.run([sys.executable, "-m", "scripts.generate_demo_data", "dev",
                         "--reset"], cwd=config.ROOT, check=True)
 
