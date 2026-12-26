@@ -23,3 +23,16 @@ BUDGET_SENSITIVITY = (0.8, 1.25)
 # Declared before evaluation: max fill-rate drop vs the best baseline,
 # for all products and for essential products (percentage points).
 MAX_FILL_RATE_DROP_PP = 0.5
+
+# Procurement assumptions.
+HOLDING_RATE_ANNUAL = 0.20  # carrying cost as a share of purchase cost
+ASSUMED_SHELF_DAYS = 90     # cautious shelf life assumed for new stock
+
+# Stress scenarios, declared before any evaluation was run.
+SCENARIOS = {
+    "normal": {},
+    "tight_budget": {"budget": 0.8},
+    "relaxed_budget": {"budget": 1.25},
+    "long_lead": {"extra_lead": 2},
+    "short_shelf": {"shelf_divisor": 4},
+}

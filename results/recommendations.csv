@@ -1,0 +1,3 @@
+product,stock,incoming,expiring_unsold,forecast_demand,packs,units,cost_paise,unmet_units,essential_shortfall,solver,priority,reason
+SYN-0009,20,0,0,22.7,2,20,44940,0,0,within_gap,Standard,Position 20 units against 22.7 expected over 2 day(s); essential minimum 0.
+SYN-0021,14,0,0,12.3,7,7,17969,0,0,within_gap,Standard,Position 14 units against 12.3 expected over 3 day(s); essential minimum 2.
