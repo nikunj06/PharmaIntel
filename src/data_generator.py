@@ -66,7 +66,7 @@ def baseline_order(sales, opening_rate, stock, pending, lead, product):
     recent = sales[-28:]
     rate = float(np.mean(recent)) if recent else opening_rate
     std = float(np.std(recent)) if len(recent) > 1 else math.sqrt(rate)
-    reorder = max(essential, rate * lead + 1.65 * std * math.sqrt(lead))
+    reorder = rate * lead + max(essential, 1.65 * std * math.sqrt(lead))
     position = stock + pending
     if position > reorder:
         return 0

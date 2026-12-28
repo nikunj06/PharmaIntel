@@ -1,6 +1,6 @@
 """FEFO, expiry projection and inventory analytics."""
 import math
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -32,6 +32,40 @@ def project_expiry(batches, daily_rate, as_of):
         consumed += take
         result[b["batch_id"]] = b["qty"] - take
     return result
+
+
+def project_position(batches, orders, rate, lead, as_of, shelf_days):
+    """Walk days t+1..t+L with FEFO. orders: [(due_date, units)].
+
+    An order placed now arrives at the start of day t+L.
+    """
+    stock = [[b["expiry"], float(b["qty"])] for b in batches]
+    lost = expired = 0.0
+    for n in range(1, lead + 1):
+        day = as_of + timedelta(days=n)
+        stock += [[day + timedelta(days=shelf_days), float(q)] for due, q in orders
+                  if due == day or (n == 1 and due < day)]
+        expired += sum(q for expiry, q in stock if expiry < day)
+        stock = sorted(s for s in stock if s[0] >= day)
+        if n == lead:
+            break
+        need = rate
+        for s in stock:
+            take = min(s[1], need)
+            s[1] -= take
+            need -= take
+        lost += need
+    today = sum(q for expiry, q in stock if expiry == day)
+    lasting = sum(q for expiry, q in stock if expiry > day)
+    return {
+        # Demand already met or lost before arrival is added back, so that a
+        # shortage this order cannot prevent does not inflate it.
+        "position": today + lasting + rate * (lead - 1),
+        "lasting": lasting,
+        "day_l_need": max(0.0, rate - today),  # demand falling on lasting stock
+        "lost_before_arrival": lost,
+        "expiring_unsold": expired + max(0.0, today - rate),
+    }
 
 
 def abc_classes(value):

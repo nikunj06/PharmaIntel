@@ -12,7 +12,9 @@ def allocate(requests, state, cap):
     """Shared budget rule for baselines: essential shortfalls, then lowest cover."""
     def urgency(pid):
         s = state[pid]
-        return (s["position"] >= s["product"][8], s["position"] / max(s["rate"], 0.01), pid)
+        floor = s["product"][8]
+        safe = not floor or s["position"] >= floor + s["rate"] * s["lead"]
+        return (safe, s["position"] / max(s["rate"], 0.01), pid)
 
     orders = {}
     for pid in sorted(requests, key=urgency):
@@ -38,8 +40,9 @@ def average_demand(state, raw, cap, as_of):
     requests = {}
     for pid, s in state.items():
         recent, lead = s["sales"][-30:], s["lead"]
-        target = max(s["product"][8], np.mean(recent) * lead
-                     + 1.65 * np.std(recent) * math.sqrt(lead))
+        # Same essential rule as the optimiser: floor left after L days' demand.
+        buffer = max(s["product"][8], 1.65 * np.std(recent) * math.sqrt(lead))
+        target = np.mean(recent) * lead + buffer
         pack = s["product"][6]
         packs = math.ceil((target - s["position"]) / pack)
         if packs > 0:
@@ -58,7 +61,7 @@ def pharmaintel(models, holding_rate, shelf_days):
                 "name": pid, "lead": lead, "pack": p[6], "min_packs": p[7],
                 "cost": p[5], "price": p[4], "essential": p[8],
                 "rate": float(rates[lead][pid]), "sigma": float(models[lead][1][pid]),
-                "pending": s["pending"], "batches": s["batches"]})
+                "pending": s["orders"], "batches": s["batches"]})
         plan = optimise(items, cap, as_of, holding_rate, shelf_days)
         return {row["product"]: row["units"] for row in plan if row["units"]}
     return decide

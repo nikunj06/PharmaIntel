@@ -49,12 +49,13 @@ These are development results, not a final evaluation.
 
 | Strategy | Avg inventory | Fill rate | Essential fill |
 |---|---|---|---|
-| Min-stock | ₹12,715 | 91.2% | 91.9% |
-| Average demand | ₹6,934 | 90.8% | 89.5% |
-| PharmaIntel | ₹5,937 | 90.9% | 94.4% |
+| Min-stock | ₹12,776 | 91.4% | 98.3% |
+| Average demand | ₹6,842 | 90.5% | 96.3% |
+| PharmaIntel | ₹5,999 | 90.9% | 95.3% |
 
-PharmaIntel met the target against min-stock in four of five scenarios and
-against average demand in three. It met neither under the tight budget.
+PharmaIntel met the target against min-stock in two of five scenarios and
+against average demand in one. All strategies keep the essential minimum on the
+shelf at the end of day t+L, the day a new order arrives.
 
 ## Limitations and next steps
 One stakeholder interview, no real records, one seed, small scale. The full

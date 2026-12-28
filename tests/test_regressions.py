@@ -16,7 +16,7 @@ TODAY = date(2026, 1, 1)
 def item(**kw):
     return {"name": "A", "lead": 1, "pack": 10, "min_packs": 1, "cost": 100,
             "price": 130, "essential": 0, "rate": 20.0, "sigma": 4.0,
-            "pending": 0, "batches": []} | kw
+            "pending": [], "batches": []} | kw
 
 
 @pytest.mark.parametrize("h", [1, 2, 3])

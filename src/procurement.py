@@ -1,7 +1,7 @@
 """Two-stage pack-level MILP.
 
 Order placed at end of day t arrives at start of t+L and must cover t+1..t+L.
-A pack's value is expected margin saved minus carrying and expiry cost.
+Essential stock must remain at the end of day t+L. A pack's value is expected margin saved minus carrying and expiry cost.
 """
 import math
 from datetime import timedelta
@@ -9,7 +9,7 @@ from datetime import timedelta
 import pulp
 from scipy.stats import nbinom, poisson
 
-from src.inventory import project_expiry
+from src.inventory import project_position
 
 MAX_PACKS = 100_000  # guard against absurd inputs; never truncates silently
 
@@ -31,16 +31,18 @@ def sell_probability(k, mean, sigma):
 def assess(item, as_of, holding_rate, shelf_days):
     """Stock position and the value of each successive pack."""
     lead, rate, pack = item["lead"], item["rate"], item["pack"]
-    unsold = project_expiry(item["batches"], rate, as_of)
-    horizon = as_of + timedelta(days=lead)
-    expiring = sum(unsold[b["batch_id"]] for b in item["batches"] if b["expiry"] <= horizon)
-    on_hand = sum(b["qty"] for b in item["batches"])
-    position = on_hand - expiring + item["pending"]
-    gap = max(0, item["essential"] - position)
+    projected = project_position(item["batches"], item["pending"], rate, lead,
+                                 as_of, shelf_days)
+    position = projected["position"]
+    # Essential minimum: still on the shelf at the END of day t+L.
+    gap = 0
+    if item["essential"]:
+        short_by = item["essential"] + projected["day_l_need"] - projected["lasting"]
+        gap = max(0, math.ceil(short_by - 1e-9))
     margin = item["price"] - item["cost"]
     values = []
     while True:
-        first = position + len(values) * pack + 1
+        first = math.floor(position) + len(values) * pack + 1
         value = 0.0
         for k in range(first, first + pack):
             p = sell_probability(k, rate * lead, item["sigma"])
@@ -58,8 +60,12 @@ def assess(item, as_of, holding_rate, shelf_days):
         if count >= MAX_PACKS:
             raise SolverError(f"{item['name']}: more than {MAX_PACKS} candidate packs")
         values.append(value)
-    return {**item, "on_hand": on_hand, "expiring": int(expiring),
-            "position": int(position), "gap": int(gap), "values": values}
+    horizon = as_of + timedelta(days=lead)
+    return {**item, "on_hand": sum(b["qty"] for b in item["batches"]),
+            "incoming": sum(q for due, q in item["pending"] if due <= horizon),
+            "expiring": round(projected["expiring_unsold"]),
+            "lost_before": round(projected["lost_before_arrival"], 1),
+            "position": round(position), "gap": gap, "values": values}
 
 
 def _solve(prob):
@@ -128,8 +134,9 @@ def optimise(items, budget, as_of, holding_rate=0.20, shelf_days=90):
         if not wanted and not count and not r["gap"]:
             continue
         plan.append({
-            "product": r["name"], "stock": r["on_hand"], "incoming": r["pending"],
+            "product": r["name"], "stock": r["on_hand"], "incoming": r["incoming"],
             "expiring_unsold": r["expiring"],
+            "lost_before_arrival": r["lost_before"],
             "forecast_demand": round(r["rate"] * r["lead"], 1),
             "packs": count, "units": units, "cost_paise": units * r["cost"],
             "unmet_units": max(0, wanted * r["pack"] - units),

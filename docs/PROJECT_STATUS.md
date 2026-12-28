@@ -12,3 +12,4 @@ paise; latent demand in a separate database; CBC via COIN_CMD.
 **Next:** deploy, case study, CV bullets.
 **Refinement 1:** audit correctness fixes generated; not yet verified on laptop.
 **Seed 42:** development only.
+**Refinement 2:** dated pending orders and end-of-day essential minimum generated; not yet verified on laptop.

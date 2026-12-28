@@ -58,6 +58,7 @@ def simulate(start, demand, policy, cap, seed, extra_lead=0, shelf_divisor=1):
                 "product": product, "lead": start["leads"][pid] + extra_lead,
                 "batches": [b for b in stock if b["expiry"] > day],
                 "stock": on_hand, "pending": incoming, "sales": sales[pid],
+                "orders": [(o["due"], o["qty"]) for o in pending[pid]],
                 "position": on_hand + incoming, "fallback": 0.0,
                 "rate": float(np.mean(sales[pid][-30:]))}
         raw.loc[stamp] = pd.Series(observed)
