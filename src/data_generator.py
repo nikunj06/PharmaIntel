@@ -120,7 +120,7 @@ def generate(n_products, history_days, eval_days, n_suppliers, lead_range, seed)
             observed.append(sold)
             stock = [b for b in stock if b["qty"]]
 
-            qty = baseline_order(observed, opening / 14, sum(b["qty"] for b in stock),
+            qty = baseline_order(observed, opening / 14, sum(b["qty"] for b in stock if b["expiry"] > day),
                                  sum(o["qty"] for o in pending), lead, p)
             if qty:
                 oid = len(orders) + 1

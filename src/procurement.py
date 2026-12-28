@@ -11,6 +11,12 @@ from scipy.stats import nbinom, poisson
 
 from src.inventory import project_expiry
 
+MAX_PACKS = 100_000  # guard against absurd inputs; never truncates silently
+
+
+class SolverError(RuntimeError):
+    """The solver gave no usable or no valid solution."""
+
 
 def sell_probability(k, mean, sigma):
     """P(protection-period demand >= k)."""
@@ -33,7 +39,7 @@ def assess(item, as_of, holding_rate, shelf_days):
     gap = max(0, item["essential"] - position)
     margin = item["price"] - item["cost"]
     values = []
-    while len(values) < 200:
+    while True:
         first = position + len(values) * pack + 1
         value = 0.0
         for k in range(first, first + pack):
@@ -43,9 +49,14 @@ def assess(item, as_of, holding_rate, shelf_days):
             value -= (1 - p) * item["cost"] * holding_rate * days_held / 365
             if k > rate * shelf_days:
                 value -= item["cost"]
-        needed = len(values) * pack < gap
-        if value <= 0 and not needed:
+        count = len(values)
+        needed = count * pack < gap
+        # A worthwhile or essential order must be able to reach the minimum.
+        filling_minimum = 0 < count < item["min_packs"]
+        if value <= 0 and not needed and not filling_minimum:
             break
+        if count >= MAX_PACKS:
+            raise SolverError(f"{item['name']}: more than {MAX_PACKS} candidate packs")
         values.append(value)
     return {**item, "on_hand": on_hand, "expiring": int(expiring),
             "position": int(position), "gap": int(gap), "values": values}
@@ -53,17 +64,36 @@ def assess(item, as_of, holding_rate, shelf_days):
 
 def _solve(prob):
     """Return "optimal" or "within_gap"; anything else is an error."""
-    # CBC preprocessing crashed on a tight-budget model, so it is off.
-    stats = prob.solve(pulp.COIN_CMD(msg=False, timeLimit=60,
-                                     options=["preprocess off"]))
+    try:
+        # CBC preprocessing crashed on a tight-budget model, so it is off.
+        stats = prob.solve(pulp.COIN_CMD(msg=False, timeLimit=60,
+                                         options=["preprocess off"]))
+    except pulp.PulpSolverError as error:
+        raise SolverError(f"solver failed: {error}") from error
     labels = {pulp.LpSolveStatus.Optimal: "optimal",
               pulp.LpSolveStatus.GapLimit: "within_gap"}
     if stats.status not in labels or not stats.has_solution:
-        raise RuntimeError(f"no usable solution: {stats.status}")
+        raise SolverError(f"no usable solution: {stats.status}")
     return labels[stats.status]
 
 
+def unconstrained_packs(row):
+    """Packs that would be bought with no budget limit."""
+    needed = math.ceil(row["gap"] / row["pack"])
+    if not row["values"]:
+        return 0
+    lowest = max(needed, row["min_packs"])
+    options = [] if needed else [(0.0, 0)]
+    total = sum(row["values"][:lowest - 1])
+    for n in range(lowest, len(row["values"]) + 1):
+        total += row["values"][n - 1]
+        options.append((total, n))
+    return max(options, key=lambda o: (o[0], -o[1]))[1]
+
+
 def optimise(items, budget, as_of, holding_rate=0.20, shelf_days=90):
+    if not items:
+        return []
     rows = [assess(i, as_of, holding_rate, shelf_days) for i in items]
     prob = pulp.LpProblem("procurement", pulp.LpMinimize)
     buy, short, spend = {}, {}, []
@@ -83,20 +113,19 @@ def optimise(items, budget, as_of, holding_rate=0.20, shelf_days=90):
     # Stage 1: smallest essential shortfall. Stage 2: best value without worsening it.
     shortfall = pulp.lpSum(short.values())
     prob.setObjective(shortfall)
-    _solve(prob)
+    stage1 = _solve(prob)
     best_short = sum(s.value() for s in short.values())
     prob += shortfall <= best_short + 1e-6
     prob.setObjective(pulp.lpSum(
         -value * y for n, r in enumerate(rows) for value, y in zip(r["values"], buy[n])))
-    status = _solve(prob)
+    stage2 = _solve(prob)
 
     plan = []
     for n, r in enumerate(rows):
         count = sum(round(y.value()) for y in buy[n])
         units = count * r["pack"]
-        wanted = max(sum(v > 0 for v in r["values"]), math.ceil(r["gap"] / r["pack"]))
-        wanted = max(wanted, r["min_packs"]) if wanted else 0
-        if not wanted:
+        wanted = unconstrained_packs(r)
+        if not wanted and not count and not r["gap"]:
             continue
         plan.append({
             "product": r["name"], "stock": r["on_hand"], "incoming": r["pending"],
@@ -105,20 +134,28 @@ def optimise(items, budget, as_of, holding_rate=0.20, shelf_days=90):
             "packs": count, "units": units, "cost_paise": units * r["cost"],
             "unmet_units": max(0, wanted * r["pack"] - units),
             "essential_shortfall": max(0, r["gap"] - units),
-            "solver": status,
+            "stage1_essential": stage1, "stage2_value": stage2,
             "priority": "Essential" if r["gap"] else "Standard",
             "reason": (f"Position {r['position']} units against {r['rate'] * r['lead']:.1f} "
                        f"expected over {r['lead']} day(s); essential minimum {r['essential']}."),
         })
-    validate(plan, rows, budget)
+    validate(plan, rows, budget, best_short)
     return plan
 
 
-def validate(plan, rows, budget):
+def validate(plan, rows, budget, best_short):
     """Independent check of the returned plan."""
+    def check(ok, message):
+        if not ok:
+            raise SolverError(f"invalid plan: {message}")
+
     by_name = {r["name"]: r for r in rows}
-    assert sum(p["cost_paise"] for p in plan) <= budget, "budget exceeded"
+    check(sum(p["cost_paise"] for p in plan) <= budget, "budget exceeded")
     for p in plan:
         r = by_name[p["product"]]
-        assert p["packs"] >= 0 and p["units"] == p["packs"] * r["pack"]
-        assert p["packs"] == 0 or p["packs"] >= r["min_packs"], "below minimum order"
+        check(p["packs"] >= 0 and p["units"] == p["packs"] * r["pack"], "pack size")
+        check(p["cost_paise"] == p["units"] * r["cost"], "cost")
+        check(p["packs"] == 0 or p["packs"] >= r["min_packs"], "below minimum order")
+        check(p["essential_shortfall"] == max(0, r["gap"] - p["units"]), "shortfall")
+    total = sum(p["essential_shortfall"] for p in plan)
+    check(total <= best_short + 1e-3, "essential shortfall worsened")

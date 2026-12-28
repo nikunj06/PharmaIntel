@@ -68,7 +68,7 @@ for name in sys.argv[1:] or config.SCENARIOS:
                           config.MAX_FILL_RATE_DROP_PP)
         released = (results[base]["avg_inventory_rs"]
                     - results["C_pharmaintel"]["avg_inventory_rs"])
-        print(f"  vs {base}: target {'MET' if ok else 'NOT MET'}; "
+        print(f"  vs {base}: target {({True: 'MET', False: 'NOT MET'}).get(ok, 'UNAVAILABLE')}; "
               f"inventory difference Rs {released:,.0f}")
 
 out = config.ROOT / "results" / "metrics"

@@ -14,6 +14,7 @@ from src.forecasting import evaluate, latest_forecast, sales_matrix
 from src.ingestion import COLUMNS, analyse_upload, sample_tables, validate
 from src.inventory import analyse, project_expiry
 from src.metrics import meets_target
+from src.procurement import SolverError
 from src.service import build_plan
 from src.utils import rupees
 
@@ -147,9 +148,13 @@ def procurement():
     shelf = st.slider("Assumed shelf life of new stock (days)", 15, 365,
                       config.ASSUMED_SHELF_DAYS)
     if st.button("Run optimisation", type="primary"):
-        with connect(config.DB_PATH) as conn:
-            st.session_state["plan"] = (
-                build_plan(conn, raw, budget * 100, holding, shelf), budget)
+        st.session_state.pop("plan", None)
+        try:
+            with connect(config.DB_PATH) as conn:
+                st.session_state["plan"] = (
+                    build_plan(conn, raw, budget * 100, holding, shelf), budget)
+        except SolverError as error:
+            st.error(f"Optimisation failed: {error}")
     if "plan" not in st.session_state:
         return
     plan, used_budget = st.session_state["plan"]
@@ -188,7 +193,7 @@ def impact():
         base = rows.loc[name]
         met = meets_target(ours, base, config.MAX_FILL_RATE_DROP_PP)
         st.markdown(
-            f"**Against {name}: target {'met' if met else 'not met'}.** Fill rate "
+            f"**Against {name}: target {({True: 'met', False: 'not met'}).get(met, 'unavailable')}.** Fill rate "
             f"{ours['fill_rate_pct'] - base['fill_rate_pct']:+.1f} points; average "
             f"inventory {rupees(100 * (ours['avg_inventory_rs'] - base['avg_inventory_rs']))}.")
     run["inventory_rs"] = run["inventory"] / 100

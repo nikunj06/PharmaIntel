@@ -68,6 +68,11 @@ def score(pred, actual):
     }
 
 
+def cumulative_sigma(mean_errors, horizon):
+    """Errors are of the h-day mean, so the h-day total error is h times larger."""
+    return mean_errors.std() * horizon
+
+
 def evaluate(raw, horizon, window=22):
     """Choose on the validation window; report the later test window separately."""
     n = len(raw)
@@ -86,7 +91,7 @@ def evaluate(raw, horizon, window=22):
                 chosen_preds[name] = (pred.loc[origins] - y.loc[origins])
     table = pd.DataFrame(results)
     best = table[table["split"] == "validation"].sort_values("wape").iloc[0]["model"]
-    sigma = chosen_preds[best].std() * np.sqrt(horizon)  # per product, h-day total
+    sigma = cumulative_sigma(chosen_preds[best], horizon)  # per product
     return table, best, sigma.fillna(0.0)
 
 

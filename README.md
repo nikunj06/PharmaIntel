@@ -44,16 +44,17 @@ python -m streamlit run app.py
 - Success rule, declared beforehand: fill rate within 0.5 points of a baseline,
   with less inventory or less expiry loss.
 
-## Measured results (30 products, 60 days, one seed, normal scenario)
+## Preliminary results (30 products, 60 days, development seed, normal scenario)
+These are development results, not a final evaluation.
+
 | Strategy | Avg inventory | Fill rate | Essential fill |
 |---|---|---|---|
-| Min-stock | ₹12,720 | 91.2% | 92.1% |
-| Average demand | ₹6,951 | 90.9% | 88.9% |
-| PharmaIntel | ₹5,643 | 90.3% | 94.2% |
+| Min-stock | ₹12,715 | 91.2% | 91.9% |
+| Average demand | ₹6,934 | 90.8% | 89.5% |
+| PharmaIntel | ₹5,937 | 90.9% | 94.4% |
 
-PharmaIntel held the least inventory in all five scenarios but had the lowest
-overall fill rate. It missed the target against the average-demand baseline in
-all five, and met it against min-stock only with longer lead times.
+PharmaIntel met the target against min-stock in four of five scenarios and
+against average demand in three. It met neither under the tight budget.
 
 ## Limitations and next steps
 One stakeholder interview, no real records, one seed, small scale. The full

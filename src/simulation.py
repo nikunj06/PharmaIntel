@@ -51,7 +51,8 @@ def simulate(start, demand, policy, cap, seed, extra_lead=0, shelf_divisor=1):
             sales[pid].append(sold)
             observed[pid] = np.nan if wanted > sold else sold
 
-            on_hand = sum(b["qty"] for b in stock)
+            # Stock expiring today cannot serve any later day, for every policy.
+            on_hand = sum(b["qty"] for b in stock if b["expiry"] > day)
             incoming = sum(o["qty"] for o in pending[pid])
             state[pid] = {
                 "product": product, "lead": start["leads"][pid] + extra_lead,

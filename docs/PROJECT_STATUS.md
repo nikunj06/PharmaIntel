@@ -10,3 +10,5 @@ date; order at end of day t arrives start of t+L and covers L days; money in
 paise; latent demand in a separate database; CBC via COIN_CMD.
 **Deferred:** Excel import, public uploads.
 **Next:** deploy, case study, CV bullets.
+**Refinement 1:** audit correctness fixes generated; not yet verified on laptop.
+**Seed 42:** development only.
